@@ -1,0 +1,312 @@
+<?php
+
+/*
+ * To change this license header, choose License Headers in Project Properties.
+ * To change this template file, choose Tools | Templates
+ * and open the template in the editor.
+ */
+
+class Tour_packages extends CI_Controller {
+
+    private $data;
+
+    function __construct() {
+        parent::__construct();
+        $this->load->model('home_model');
+        if ($this->site_model->check_for_user_logged() == false) {
+            redirect("admin/login");
+        }
+
+        $this->data['add_subject'] = "Tour packages";
+        $this->data['subject'] = plural($this->data['add_subject']);
+        $this->data['primary_table_name'] = "tour_packages";
+        $this->data['current_page_link'] = base_url() . "admin/" . strtolower(__CLASS__);
+
+        $this->data['primary_uri_segment_name'] = $this->data['primary_table_name'];
+
+        $this->data['column_name_display_as'] = array('city_name' => 'City Name',
+            'role_id' => 'Role',
+            'time' => 'Date and Time');
+        $this->data['hide_columns_in_list_view'] = array('id',
+            'long_description', 'regular_price', 'shot_description', 'name_ar',
+            'long_description_ar', 'regular_price', 'shot_description_ar',
+            'brands_id', 'special_product', 'best_selling', 'purchase_price',
+            'product_type', 'weight', 'length', 'height', 'width', 'in_stock', 'UPC',
+            'cod_enable', 'seo_title', 'seo_description', 'seo_keywords',
+            'seo_title_ar', 'seo_description_ar', 'seo_keywords_ar', 'slug', 'city_name', 'highlights', 'inclusions', 'imp_points', 'exclusions', 'price', 'is_upcoming', 'is_most_popular'
+            , 'overview', 'zone_slug', 'type');
+
+
+        $this->data['hide_columns_in_edit_view'] = array("updated_at", "slug", "city_name", "zone_slug");
+        $this->data['hide_columns_in_add_view'] = array("slug", "city_name", "zone_slug");
+        $this->data['image_fields'] = array('image', 'banner_view_image', 'upcoming_tour_image');
+        $this->data['email_fields'] = array('username', 'email');
+
+        $this->data['action_buttons'] = array(
+            "delete_action" => true,
+            "edit_action" => true,
+            "add_action" => true,
+            "view_action" => false
+        );
+
+        $this->data['button_size'] = "xs";
+        $this->data['editor_type'] = "full";
+
+        $this->data['unset_all_actions'] = false;
+
+        $this->data['password_fields'] = array("password");
+        $this->data['readonly_fields'] = array();
+
+        $this->data['relation_fields'] = array(
+            'location_id' => array('table_name' => 'manage_cities', 'display_column_name' => 'city_name', "condition" => array("zone_slug" => "National")),
+            'package_category' => array('table_name' => 'piligrime_packages', 'display_column_name' => 'package_name', "condition" => array("")),
+            'national_holiday' => array('table_name' => 'national_holidays', 'display_column_name' => 'title', "condition" => array(""))
+        );
+        $this->data['multiple_selection_of_options'] = array("role_ids");
+
+        $this->data['column_name_display_as'] = array('role_id' => 'User Role', 'time' => 'Date and Time', 'location_id' => 'State name');
+
+        $this->data['unique_fileds'] = array();
+
+        $this->data['signle_file_browse_fileds'] = array('file');
+
+        $this->data["image_columns_properties"] = array(
+            "image" => array("max_size" => "10000", //in kb format only
+                "accepted_file_formats" => array("png", "jpeg", "jpg", "gif"))
+        );
+
+        $this->data["extra_jquery_validation"] = array(
+            "name" => array(
+                array("rule" => "lettersOnly", "rule_value" => "true")
+            )
+        );
+
+        $this->data['add_action_buttons'] = array();
+
+        $this->data["generate_random_key_fields"] = array();
+
+        if ($this->input->is_ajax_request()) {
+            if (isset($_GET['existed_value'])) {
+                $keys = array_keys($_POST);
+                if ($this->db->get_where($this->data['primary_table_name'], [$keys[0] => $_REQUEST[$keys[0]], $keys[0] . "!=" => $_REQUEST['existed_value']])->num_rows()) {
+                    echo "false";
+                } else {
+                    echo "true";
+                }
+            } else {
+                $keys = array_keys($_POST);
+                if ($this->db->get_where($this->data['primary_table_name'], [$keys[0] => $_REQUEST[$keys[0]]])->num_rows()) {
+                    echo "false";
+                } else {
+                    echo "true";
+                }
+            }
+            exit;
+        }
+
+        $this->data["fileds_info"] = $this->curd_model->get_fields($this->data['primary_table_name']);
+
+
+        if (!empty($_POST)) {
+
+
+            if (isset($_POST['submit'])) {
+
+                if ($_POST['submit'] == "insert") {
+                    unset($_POST['submit']);
+                    //print_r($_POST);
+
+                    foreach ($this->data['generate_random_key_fields'] as $key_item) {
+                        echo $_POST[$key_item] = $this->curd_model->generate_random_string_code($this->data['primary_table_name'], $key_item);
+                    }
+
+
+                    $keys = array_keys($_POST);
+
+                    $obj = new Requests();
+                    $obj->is_password_update_required = FALSE;
+                    $obj->tableName = $this->data['primary_table_name'];
+                    $obj->fillable = $keys;
+
+                    foreach ($this->data['image_fields'] as $item) {
+                        if (isset($_FILES[$item . '__i']['name'])) {
+                            if ($_FILES[$item . '__i']['name'] != '') {
+                                array_push($obj->fillable, $item . '__i');
+                            }
+                        }
+                    }
+
+                    foreach ($this->data['signle_file_browse_fileds'] as $item) {
+                        if (isset($_FILES[$item . '__p']['name'])) {
+                            if ($_FILES[$item . '__p']['name'] != '') {
+                                array_push($obj->fillable, $item . '__p');
+                            }
+                        }
+                    }
+
+                    $this->db->where('id', $_POST['location_id']);
+                    $city_name = $this->db->get('manage_cities')->row()->city_name;
+                    array_push($obj->fillable, 'city_name');
+                    $_POST['city_name'] = make_seo_name($city_name);
+                    array_push($obj->fillable, 'slug');
+                    $_POST['slug'] = make_seo_name($_POST['title']);
+
+                    //to save zone name
+                    $this->db->where('id', $_POST['location_id']);
+                    $zone = $this->db->get('manage_cities')->row()->zone_slug;
+                    array_push($obj->fillable, 'zone_slug');
+                    $_POST['zone_slug'] = $zone;
+                    if ($obj->posted_values_dynamic_save()) {
+                        redirect($this->data['current_page_link'] . "?msg=add");
+                        //any extra code such as email, sms functionality code
+                        //js_redirect($back_button_nav."?msg=add");
+                    }
+                } else if ($_POST['submit'] == "update") {
+
+                    unset($_POST['submit']);
+
+
+                    $obj = new Requests();
+
+                    $id = $_POST['id'];
+                    if (isset($_POST['password'])) {
+                        if ($_POST['password'] != '') {
+                            $password = $_POST['password'];
+                            unset($_POST['password']);
+                            $obj->is_password_update_required = FALSE;
+                        }
+                    }
+
+                    $keys = array_keys($_POST);
+
+
+                    $obj->tableName = $this->data['primary_table_name'];
+                    $obj->whereCnd = array("id" => $id);
+                    $obj->fillable = $keys;
+                    foreach ($this->data['image_fields'] as $item) {
+                        if (isset($_FILES[$item . '__i']['name'])) {
+                            if ($_FILES[$item . '__i']['name'] != '') {
+                                array_push($obj->fillable, $item . '__i');
+                            }
+                        }
+                    }
+
+                    foreach ($this->data['signle_file_browse_fileds'] as $item) {
+                        if (isset($_FILES[$item . '__p']['name'])) {
+                            if ($_FILES[$item . '__p']['name'] != '') {
+                                array_push($obj->fillable, $item . '__p');
+                            }
+                        }
+                    }
+
+                    if (isset($password)) {
+                        $_POST['password'] = $password;
+                        array_push($obj->fillable, 'password');
+                    }
+                    $this->db->where('id', $_POST['location_id']);
+                    $city_name = $this->db->get('manage_cities')->row()->city_name;
+                    array_push($obj->fillable, 'city_name');
+                    $_POST['city_name'] = make_seo_name($city_name);
+                    array_push($obj->fillable, 'slug');
+                    $_POST['slug'] = make_seo_name($_POST['title']);
+
+                    //to save zone name
+                    $this->db->where('id', $_POST['location_id']);
+                    $zone = $this->db->get('manage_cities')->row()->zone_slug;
+                    array_push($obj->fillable, 'zone_slug');
+                    $_POST['zone_slug'] = $zone;
+                    if ($obj->posted_values_dynamic_update()) {
+                        //any extra code such as email, sms functionality code
+                        redirect($this->data['current_page_link'] . "?msg=update");
+                    }
+                }
+            }
+        }
+    }
+
+    function admin_view($design = null) {
+        $this->load->view("admin/includes/header", $this->data);
+        $this->load->view("admin/curd_files/" . $design);
+        $this->load->view("admin/includes/footer", $this->data);
+    }
+
+    function index() {
+        $this->data["list_items"] = $this->curd_model->get_all_data_from_table($this->data['primary_table_name'], 'National');
+        foreach ($this->data["list_items"] as $item) {
+            $item->overview = substr($item->overview, 0, 100) . '.....';
+            $item->imp_points = substr($item->imp_points, 0, 100) . '.....';
+            $item->inclusions = substr($item->inclusions, 0, 100) . '.....';
+            $item->highlights = substr($item->highlights, 0, 100) . '.....';
+
+
+            $item->add_action_buttons[] = array(
+                "title" => "Tour program",
+                "link" => base_url() . "admin/tour_packages/view?id=" . $item->id . "&hide_back_action=true",
+                "target" => '_blank',
+                "btn_class" => "success"
+            );
+
+            $item->add_action_buttons[] = array(
+                "title" => "Tour Images",
+                "link" => base_url() . "admin/tour_packages/images_view?id=" . $item->id . "&hide_back_action=true",
+                "target" => '_blank',
+                "btn_class" => "success"
+            );
+        }
+        $this->admin_view("list_view");
+    }
+
+    function add() {
+        if ($this->data["action_buttons"]['add_action'] == false) {
+            die("Access Deined for add operation");
+        }
+        $this->admin_view("add_view");
+    }
+
+    function edit($item_primary_key) {
+        if ($this->data["action_buttons"]['edit_action'] == false) {
+            die("Access Deined for edit operation");
+        }
+        $this->data['edit_item_row'] = $this->curd_model->get_row_from_pk($this->data['primary_table_name'], $item_primary_key);
+        $this->admin_view("edit_view");
+    }
+
+    function delete($item_primary_key) {
+        if ($this->data["action_buttons"]['delete_action'] == true) {
+            $this->db->where("id", $item_primary_key);
+            $this->db->delete($this->data['primary_table_name']);
+            redirect($this->data['current_page_link'] . "?msg=delete");
+        } else {
+            redirect($this->data['current_page_link']);
+        }
+    }
+
+    function toggle_status($item_primary_key) {
+        $current_status = $this->curd_model->get_status($this->data['primary_table_name'], $item_primary_key);
+        if ($current_status != FALSE) {
+            $this->curd_model->toggle_status($this->data['primary_table_name'], $item_primary_key, $current_status);
+        }
+        redirect($this->data['current_page_link'] . "?msg=update");
+    }
+
+    function view() {
+       
+        $this->load->model('home_model');
+        $this->db->where('id', $id);
+        $this->data['tour_name'] = $this->db->get('tour_packages')->row()->title;
+        $this->data['tours'] = $this->home_model->get_tour_row($id);
+        $this->data['id'] = $id;
+        $this->admin_view('tour_view');
+    }
+
+    function images_view() {
+        $id = $this->input->get_post("id");
+        $this->load->model('home_model');
+        $this->db->where('id', $id);
+        $this->data['tour_name'] = $this->db->get('tour_packages')->row()->title;
+        $this->data['tours'] = $this->home_model->get_tour_image_row($id);
+        $this->data['id'] = $id;
+        $this->admin_view('tour_images_view');
+    }
+
+}
